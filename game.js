@@ -59,6 +59,9 @@
   const MAX_ROPE_RANGE = 280;
   const ROPE_EXTEND_SPEED = 820;
   const ROPE_RETRACT_SPEED = 210;
+  const MAX_ROPE_ENERGY = 100;
+  let ropeEnergy = MAX_ROPE_ENERGY;
+  let ropeWarningTimer = 0;
   const grapple = {
     state: "idle", // "idle" | "extending" | "attached"
     tipX: 0,
@@ -190,6 +193,8 @@
     player.activeRope = null;
     player.invulnTimer = 0.6;
     grapple.state = "idle";
+    ropeEnergy = MAX_ROPE_ENERGY;
+    ropeWarningTimer = 0;
     levelGems = lvl.gems.map((g) => ({ x: g.x, y: g.y, collected: false, bob: Math.random() * Math.PI * 2 }));
     hazards = lvl.spikes;
     levelSwitches = (lvl.switches || []).map((s) => ({ ...s, activated: false }));
@@ -283,6 +288,13 @@
       grapple.state = "idle";
       return;
     }
+    if (currentLevelIdx === 1 && ropeEnergy <= 0) {
+      ropeWarningTimer = 1.4;
+      return;
+    }
+    if (currentLevelIdx === 1) {
+      ropeEnergy = Math.max(0, ropeEnergy - 10);
+    }
     const px = player.x + player.w / 2;
     const py = player.y + 8;
     let dx = targetX - px;
@@ -365,9 +377,17 @@
     const moveDown = keys["KeyS"] || keys["ArrowDown"];
 
     if (player.invulnTimer > 0) player.invulnTimer -= dt;
+    if (ropeWarningTimer > 0) ropeWarningTimer -= dt;
 
     // Update extendable grappling rope
     if (grapple.state === "extending") {
+      if (currentLevelIdx === 1) {
+        ropeEnergy = Math.max(0, ropeEnergy - 22 * dt);
+        if (ropeEnergy <= 0) {
+          grapple.state = "idle";
+          ropeWarningTimer = 1.4;
+        }
+      }
       grapple.tipX += grapple.dirX * ROPE_EXTEND_SPEED * dt;
       grapple.tipY += grapple.dirY * ROPE_EXTEND_SPEED * dt;
 
@@ -399,11 +419,21 @@
     if (grapple.state === "attached") {
       // Smoothly retract (R) or extend (E) only while attached to a valid ledge
       if (keys["KeyR"]) {
-        grapple.length = Math.max(18, grapple.length - ROPE_RETRACT_SPEED * dt);
-        player.animTime += dt * 10;
+        if (currentLevelIdx === 1 && ropeEnergy <= 0) {
+          ropeWarningTimer = 1.4;
+        } else {
+          if (currentLevelIdx === 1) ropeEnergy = Math.max(0, ropeEnergy - 26 * dt);
+          grapple.length = Math.max(18, grapple.length - ROPE_RETRACT_SPEED * dt);
+          player.animTime += dt * 10;
+        }
       } else if (keys["KeyE"]) {
-        grapple.length = Math.min(MAX_ROPE_RANGE, grapple.length + ROPE_RETRACT_SPEED * dt);
-        player.animTime += dt * 8;
+        if (currentLevelIdx === 1 && ropeEnergy <= 0) {
+          ropeWarningTimer = 1.4;
+        } else {
+          if (currentLevelIdx === 1) ropeEnergy = Math.max(0, ropeEnergy - 20 * dt);
+          grapple.length = Math.min(MAX_ROPE_RANGE, grapple.length + ROPE_RETRACT_SPEED * dt);
+          player.animTime += dt * 8;
+        }
       }
 
       // Release rope with Space
@@ -974,6 +1004,38 @@
       ctx.fillStyle = "#fde68a";
       ctx.fillText(hint, W / 2, 38);
       ctx.restore();
+    }
+
+    // Rope Energy bar & depletion warning in Level 2
+    if (currentLevelIdx === 1 && gameState === "playing") {
+      const barX = 16;
+      const barY = 16;
+      const barW = 180;
+      const barH = 14;
+      const ratio = ropeEnergy / MAX_ROPE_ENERGY;
+
+      ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+      ctx.fillRect(barX - 4, barY - 4, barW + 8, barH + 22);
+      ctx.strokeStyle = ropeEnergy <= 0 ? "#ef4444" : "#334155";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(barX - 4, barY - 4, barW + 8, barH + 22);
+
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(barX, barY + 12, barW, barH - 4);
+      ctx.fillStyle = ratio > 0.35 ? "#38bdf8" : ratio > 0 ? "#f59e0b" : "#ef4444";
+      ctx.fillRect(barX, barY + 12, barW * ratio, barH - 4);
+
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "bold 10px system-ui, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(`ROPE ENERGY: ${Math.ceil(ropeEnergy)}%`, barX, barY + 8);
+
+      if (ropeWarningTimer > 0 && Math.floor(ropeWarningTimer * 8) % 2 === 0) {
+        ctx.fillStyle = "#ef4444";
+        ctx.font = "bold 14px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("ROPE ENERGY DEPLETED!", W / 2, 36);
+      }
     }
   }
 
