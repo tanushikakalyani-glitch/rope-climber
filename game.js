@@ -53,6 +53,21 @@
     invulnTimer: 0
   };
 
+  // Extendable grappling rope state
+  const MAX_ROPE_RANGE = 280;
+  const ROPE_EXTEND_SPEED = 820;
+  const ROPE_RETRACT_SPEED = 210;
+  const grapple = {
+    state: "idle", // "idle" | "extending" | "attached"
+    tipX: 0,
+    tipY: 0,
+    dirX: 0,
+    dirY: -1,
+    anchorX: 0,
+    anchorY: 0,
+    length: 0
+  };
+
   // 3 handcrafted single-screen levels
   const LEVELS = [
     {
@@ -181,6 +196,7 @@
     player.onRope = false;
     player.activeRope = null;
     player.invulnTimer = 0.6;
+    grapple.state = "idle";
     levelGems = lvl.gems.map((g) => ({ x: g.x, y: g.y, collected: false, bob: Math.random() * Math.PI * 2 }));
     hazards = lvl.spikes;
     particles = [];
@@ -266,6 +282,43 @@
     }
   });
 
+  function launchGrapple(targetX, targetY) {
+    if (gameState !== "playing") return;
+    if (grapple.state !== "idle") {
+      grapple.state = "idle";
+      return;
+    }
+    const px = player.x + player.w / 2;
+    const py = player.y + 8;
+    let dx = targetX - px;
+    let dy = targetY - py;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 4) {
+      dx = player.facing * 0.45;
+      dy = -0.9;
+    } else {
+      dx /= dist;
+      dy /= dist;
+    }
+    grapple.state = "extending";
+    grapple.tipX = px;
+    grapple.tipY = py;
+    grapple.dirX = dx;
+    grapple.dirY = dy;
+    player.onRope = false;
+    player.activeRope = null;
+  }
+
+  canvas.addEventListener("mousedown", (e) => {
+    if (gameState !== "playing") return;
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = W / rect.width;
+    const scaleY = H / rect.height;
+    const mx = (e.clientX - rect.left) * scaleX;
+    const my = (e.clientY - rect.top) * scaleY;
+    launchGrapple(mx, my);
+  });
+
   window.addEventListener("keydown", (e) => {
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
       e.preventDefault();
@@ -273,6 +326,11 @@
     if (!keys[e.code]) {
       if (e.code === "Space" || e.code === "KeyW" || e.code === "ArrowUp") {
         jumpPressed = true;
+      }
+      if (e.code === "KeyE" && gameState === "playing") {
+        const px = player.x + player.w / 2;
+        const py = player.y + 8;
+        launchGrapple(px + player.facing * 110, py - 220);
       }
       if (e.code === "KeyR" && gameState === "playing") {
         loadLevel(currentLevelIdx);
@@ -296,7 +354,92 @@
 
     if (player.invulnTimer > 0) player.invulnTimer -= dt;
 
-    // Check rope overlap
+    // Update extendable grappling rope
+    if (grapple.state === "extending") {
+      grapple.tipX += grapple.dirX * ROPE_EXTEND_SPEED * dt;
+      grapple.tipY += grapple.dirY * ROPE_EXTEND_SPEED * dt;
+
+      const distFromPlayer = Math.hypot(grapple.tipX - playerCenterX, grapple.tipY - (player.y + 8));
+      if (distFromPlayer >= MAX_ROPE_RANGE || grapple.tipX < 0 || grapple.tipX > W || grapple.tipY < 0 || grapple.tipY > H) {
+        grapple.state = "idle";
+      } else {
+        for (const p of lvl.platforms) {
+          if (
+            grapple.tipX >= p.x &&
+            grapple.tipX <= p.x + p.w &&
+            grapple.tipY >= p.y &&
+            grapple.tipY <= p.y + p.h
+          ) {
+            grapple.state = "attached";
+            grapple.anchorX = grapple.tipX;
+            grapple.anchorY = grapple.tipY;
+            grapple.length = Math.max(24, distFromPlayer);
+            player.onRope = false;
+            player.activeRope = null;
+            spawnParticles(grapple.anchorX, grapple.anchorY, "#fbbf24", 8);
+            break;
+          }
+        }
+      }
+    }
+
+    if (grapple.state === "attached") {
+      // Retract or extend attached rope
+      if (moveUp) {
+        grapple.length = Math.max(18, grapple.length - ROPE_RETRACT_SPEED * dt);
+        player.animTime += dt * 10;
+      } else if (moveDown) {
+        grapple.length = Math.min(MAX_ROPE_RANGE, grapple.length + ROPE_RETRACT_SPEED * dt);
+        player.animTime += dt * 8;
+      }
+
+      // Release rope with Space
+      if (jumpPressed && keys["Space"]) {
+        grapple.state = "idle";
+        player.vy = JUMP_FORCE * 0.85;
+        if (moveLeft) player.vx = -MOVE_SPEED;
+        else if (moveRight) player.vx = MOVE_SPEED;
+        spawnParticles(playerCenterX, player.y + 8, "#cbd5e1", 6);
+      } else {
+        // Pull player toward anchor along rope
+        const dx = grapple.anchorX - playerCenterX;
+        const dy = grapple.anchorY - (player.y + 8);
+        const dist = Math.hypot(dx, dy) || 1;
+        const targetX = grapple.anchorX - (dx / dist) * grapple.length - player.w / 2;
+        const targetY = grapple.anchorY - (dy / dist) * grapple.length - 8;
+
+        player.vx = (targetX - player.x) * 10;
+        player.vy = (targetY - player.y) * 10;
+        if (moveLeft) {
+          player.vx -= 140;
+          player.facing = -1;
+        }
+        if (moveRight) {
+          player.vx += 140;
+          player.facing = 1;
+        }
+
+        player.x += player.vx * dt;
+        player.y += player.vy * dt;
+        if (player.x < 0) player.x = 0;
+        if (player.x + player.w > W) player.x = W - player.w;
+
+        // Keep player from clipping into platforms while retracting
+        for (const p of lvl.platforms) {
+          if (rectsOverlap(player, p)) {
+            if (player.vy > 0) {
+              player.y = p.y - player.h;
+              player.vy = 0;
+            } else if (player.vy < 0) {
+              player.y = p.y + p.h;
+              player.vy = 0;
+            }
+          }
+        }
+      }
+      jumpPressed = false;
+    } else {
+      // Check static rope overlap
     const playerCenterX = player.x + player.w / 2;
     const playerCenterY = player.y + player.h / 2;
     let overlappingRope = null;
@@ -418,6 +561,7 @@
         hurtPlayer();
       }
     }
+    }
 
     jumpPressed = false;
 
@@ -537,7 +681,7 @@
     drawBackground();
     const lvl = LEVELS[currentLevelIdx];
 
-    // Draw ropes
+    // Draw static ropes
     for (const r of lvl.ropes) {
       ctx.strokeStyle = "#d97706";
       ctx.lineWidth = 5;
@@ -553,6 +697,30 @@
         ctx.arc(r.x, y, 3.5, 0, Math.PI * 2);
         ctx.fill();
       }
+    }
+
+    // Draw extendable grappling rope between player and attachment point
+    if (grapple.state !== "idle") {
+      const startX = player.x + player.w / 2;
+      const startY = player.y + 10;
+      const endX = grapple.state === "attached" ? grapple.anchorX : grapple.tipX;
+      const endY = grapple.state === "attached" ? grapple.anchorY : grapple.tipY;
+
+      ctx.strokeStyle = "#fbbf24";
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(startX, startY);
+      ctx.lineTo(endX, endY);
+      ctx.stroke();
+
+      // Grappling hook / attachment knot
+      ctx.fillStyle = grapple.state === "attached" ? "#22c55e" : "#f59e0b";
+      ctx.beginPath();
+      ctx.arc(endX, endY, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
     }
 
     // Draw platforms (ground vs elevated ledges)
