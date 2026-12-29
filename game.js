@@ -13,6 +13,7 @@
   const overlaySubtitle = document.getElementById("overlay-subtitle");
   const startBtn = document.getElementById("start-btn");
   const hudStartBtn = document.getElementById("hud-start-btn");
+  const hudPauseBtn = document.getElementById("hud-pause-btn");
   const hudRestartBtn = document.getElementById("hud-restart-btn");
 
   const W = canvas.width;
@@ -231,12 +232,74 @@
   startBtn.addEventListener("click", () => {
     if (gameState === "menu" || gameState === "gameover" || gameState === "victory") {
       startGame();
+    } else if (gameState === "paused") {
+      gameState = "playing";
+      hideOverlay();
     } else if (gameState === "levelClear") {
       currentLevelIdx += 1;
       loadLevel(currentLevelIdx);
       gameState = "playing";
       hideOverlay();
     }
+  });
+
+  function togglePause() {
+    if (gameState === "playing") {
+      gameState = "paused";
+      showOverlay("Game Paused", `Level ${currentLevelIdx + 1} • Score: ${score}`, "Resume Game");
+    } else if (gameState === "paused") {
+      gameState = "playing";
+      hideOverlay();
+    }
+  }
+
+  hudPauseBtn.addEventListener("click", togglePause);
+
+  // On-screen touch / pointer controls
+  document.querySelectorAll(".touch-btn").forEach((btn) => {
+    const code = btn.dataset.key;
+    const press = (e) => {
+      e.preventDefault();
+      btn.classList.add("active");
+      if (!keys[code]) {
+        if (code === "Space") jumpPressed = true;
+        if (code === "KeyE" && gameState === "playing" && grapple.state === "idle") {
+          const px = player.x + player.w / 2;
+          const py = player.y + 8;
+          launchGrapple(px + player.facing * 110, py - 220);
+        }
+        if (code === "KeyF" && gameState === "playing") {
+          const px = player.x + player.w / 2;
+          const py = player.y + player.h / 2;
+          for (const sw of levelSwitches) {
+            if (!sw.activated) {
+              const sx = sw.x + sw.w / 2;
+              const sy = sw.y + sw.h / 2;
+              if (Math.hypot(px - sx, py - sy) < 52) {
+                sw.activated = true;
+                score += 150;
+                if (activePlatforms[sw.targetPlatformIdx]) {
+                  activePlatforms[sw.targetPlatformIdx].active = true;
+                  const cp = activePlatforms[sw.targetPlatformIdx];
+                  spawnParticles(cp.x + cp.w / 2, cp.y + cp.h / 2, "#22c55e", 16);
+                }
+                spawnParticles(sx, sy, "#22c55e", 12);
+              }
+            }
+          }
+        }
+      }
+      keys[code] = true;
+    };
+    const release = (e) => {
+      e.preventDefault();
+      btn.classList.remove("active");
+      keys[code] = false;
+    };
+    btn.addEventListener("pointerdown", press);
+    btn.addEventListener("pointerup", release);
+    btn.addEventListener("pointerleave", release);
+    btn.addEventListener("pointercancel", release);
   });
 
   hudStartBtn.addEventListener("click", () => {
@@ -306,6 +369,9 @@
     if (!keys[e.code]) {
       if (e.code === "Space" || e.code === "KeyW" || e.code === "ArrowUp") {
         jumpPressed = true;
+      }
+      if (e.code === "KeyP" || e.code === "Escape") {
+        togglePause();
       }
       if (e.code === "KeyE" && gameState === "playing" && grapple.state === "idle") {
         const px = player.x + player.w / 2;
@@ -940,6 +1006,11 @@
       const cx = px + player.w / 2;
       const legSwing = player.onRope || Math.abs(player.vx) > 10 ? Math.sin(player.animTime) * 3 : 0;
       const armSwing = player.onRope ? Math.cos(player.animTime) * 4 : -legSwing;
+
+      // Subtle visibility outline around climber
+      ctx.strokeStyle = "rgba(248, 250, 252, 0.35)";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(px + 2, py, player.w - 4, player.h);
 
       // Climber backpack
       ctx.fillStyle = "#b45309";
