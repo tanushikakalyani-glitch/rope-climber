@@ -327,13 +327,10 @@
       if (e.code === "Space" || e.code === "KeyW" || e.code === "ArrowUp") {
         jumpPressed = true;
       }
-      if (e.code === "KeyE" && gameState === "playing") {
+      if (e.code === "KeyE" && gameState === "playing" && grapple.state === "idle") {
         const px = player.x + player.w / 2;
         const py = player.y + 8;
         launchGrapple(px + player.facing * 110, py - 220);
-      }
-      if (e.code === "KeyR" && gameState === "playing") {
-        loadLevel(currentLevelIdx);
       }
     }
     keys[e.code] = true;
@@ -384,11 +381,11 @@
     }
 
     if (grapple.state === "attached") {
-      // Retract or extend attached rope
-      if (moveUp) {
+      // Smoothly retract (R) or extend (E) only while attached to a valid ledge
+      if (keys["KeyR"]) {
         grapple.length = Math.max(18, grapple.length - ROPE_RETRACT_SPEED * dt);
         player.animTime += dt * 10;
-      } else if (moveDown) {
+      } else if (keys["KeyE"]) {
         grapple.length = Math.min(MAX_ROPE_RANGE, grapple.length + ROPE_RETRACT_SPEED * dt);
         player.animTime += dt * 8;
       }
