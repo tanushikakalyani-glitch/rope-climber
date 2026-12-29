@@ -806,8 +806,13 @@
       ctx.fill();
     }
 
-    // Draw goal flag
+    // Draw goal flag & visible GOAL marker
     const flag = lvl.goal;
+    ctx.fillStyle = "rgba(245, 158, 11, 0.22)";
+    ctx.beginPath();
+    ctx.arc(flag.x + 12, flag.y + flag.h / 2, 28, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.fillStyle = "#e2e8f0";
     ctx.fillRect(flag.x + 4, flag.y, 4, flag.h);
     ctx.fillStyle = "#f59e0b";
@@ -817,6 +822,11 @@
     ctx.lineTo(flag.x + 8, flag.y + 22);
     ctx.closePath();
     ctx.fill();
+
+    ctx.fillStyle = "#fde68a";
+    ctx.font = "bold 10px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("GOAL", flag.x + 16, flag.y - 6);
 
     // Draw playable character sprite
     if (player.invulnTimer <= 0 || Math.floor(player.invulnTimer * 16) % 2 === 0) {
