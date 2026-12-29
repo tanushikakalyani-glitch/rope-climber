@@ -636,31 +636,52 @@
     ctx.closePath();
     ctx.fill();
 
-    // Draw player
+    // Draw playable character sprite
     if (player.invulnTimer <= 0 || Math.floor(player.invulnTimer * 16) % 2 === 0) {
       const px = player.x;
       const py = player.y;
+      const cx = px + player.w / 2;
+      const legSwing = player.onRope || Math.abs(player.vx) > 10 ? Math.sin(player.animTime) * 3 : 0;
+      const armSwing = player.onRope ? Math.cos(player.animTime) * 4 : -legSwing;
 
-      // Body
+      // Climber backpack
+      ctx.fillStyle = "#b45309";
+      const packX = player.facing > 0 ? px + 1 : px + player.w - 7;
+      ctx.fillRect(packX, py + 13, 6, 11);
+
+      // Legs
+      ctx.fillStyle = "#1d4ed8";
+      ctx.fillRect(px + 5, py + 25, 5, 9 + legSwing * 0.4);
+      ctx.fillRect(px + player.w - 10, py + 25, 5, 9 - legSwing * 0.4);
+
+      // Boots
+      ctx.fillStyle = "#78350f";
+      ctx.fillRect(px + 4, py + 31 + legSwing * 0.3, 6, 3);
+      ctx.fillRect(px + player.w - 10, py + 31 - legSwing * 0.3, 6, 3);
+
+      // Torso
       ctx.fillStyle = "#22c55e";
       ctx.fillRect(px + 4, py + 12, player.w - 8, 14);
+
+      // Arms
+      ctx.fillStyle = "#fde68a";
+      ctx.fillRect(px + 2, py + 14 + armSwing * 0.4, 4, 8);
+      ctx.fillRect(px + player.w - 6, py + 14 - armSwing * 0.4, 4, 8);
 
       // Head
       ctx.fillStyle = "#fde68a";
       ctx.beginPath();
-      ctx.arc(px + player.w / 2, py + 7, 7, 0, Math.PI * 2);
+      ctx.arc(cx, py + 7, 7, 0, Math.PI * 2);
       ctx.fill();
+
+      // Climber headband
+      ctx.fillStyle = "#ef4444";
+      ctx.fillRect(cx - 7, py + 2, 14, 3);
 
       // Eyes
       ctx.fillStyle = "#0f172a";
       const eyeOffset = player.facing > 0 ? 3 : -3;
-      ctx.fillRect(px + player.w / 2 + eyeOffset - 1, py + 5, 2.5, 2.5);
-
-      // Legs
-      ctx.fillStyle = "#1d4ed8";
-      const legSwing = player.onRope || Math.abs(player.vx) > 10 ? Math.sin(player.animTime) * 3 : 0;
-      ctx.fillRect(px + 5, py + 26, 5, 8 + legSwing * 0.4);
-      ctx.fillRect(px + player.w - 10, py + 26, 5, 8 - legSwing * 0.4);
+      ctx.fillRect(cx + eyeOffset - 1, py + 6, 2.5, 2.5);
     }
 
     // Draw particles
