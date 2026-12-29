@@ -362,6 +362,9 @@
     }
     updateHUD();
 
+    const playerCenterX = player.x + player.w / 2;
+    const playerCenterY = player.y + player.h / 2;
+
     // Update extendable grappling rope
     if (grapple.state === "extending") {
       if (currentLevelIdx === 1) {
@@ -498,131 +501,129 @@
       jumpPressed = false;
     } else {
       // Check static rope overlap
-    const playerCenterX = player.x + player.w / 2;
-    const playerCenterY = player.y + player.h / 2;
-    let overlappingRope = null;
-    for (const r of lvl.ropes) {
-      if (
-        Math.abs(playerCenterX - r.x) < 18 &&
-        player.y + player.h >= r.y1 &&
-        player.y <= r.y2
-      ) {
-        overlappingRope = r;
-        break;
-      }
-    }
-
-    // Grab rope when pressing up/down while overlapping
-    if (!player.onRope && overlappingRope && (moveUp || moveDown)) {
-      player.onRope = true;
-      player.activeRope = overlappingRope;
-      player.vx = 0;
-      player.vy = 0;
-      player.x = overlappingRope.x - player.w / 2;
-    }
-
-    if (player.onRope) {
-      // Climbing movement
-      let climbDir = 0;
-      if (moveUp) climbDir -= 1;
-      if (moveDown) climbDir += 1;
-
-      player.vy = climbDir * CLIMB_SPEED;
-      player.vx = 0;
-
-      if (moveLeft) player.facing = -1;
-      if (moveRight) player.facing = 1;
-
-      player.y += player.vy * dt;
-
-      // Clamp to rope bounds
-      const r = player.activeRope;
-      if (player.y + player.h < r.y1) {
-        player.onRope = false;
-        player.activeRope = null;
-      } else if (player.y > r.y2 - 8) {
-        player.onRope = false;
-        player.activeRope = null;
-      }
-
-      // Jump off rope with Space or horizontal + jump
-      if (jumpPressed && keys["Space"]) {
-        player.onRope = false;
-        player.activeRope = null;
-        player.vy = JUMP_FORCE * 0.92;
-        if (moveLeft) player.vx = -MOVE_SPEED;
-        else if (moveRight) player.vx = MOVE_SPEED;
-        spawnParticles(playerCenterX, player.y + player.h, "#cbd5e1", 6);
-      }
-
-      if (climbDir !== 0) player.animTime += dt * 8;
-    } else {
-      // Standard platformer movement with smooth acceleration & deceleration
-      let dir = 0;
-      if (moveLeft) dir -= 1;
-      if (moveRight) dir += 1;
-
-      if (dir !== 0) {
-        player.facing = dir;
-        player.animTime += dt * 10;
-      }
-
-      const targetVx = dir * MOVE_SPEED;
-      const accel = player.onGround ? 18 : 12;
-      player.vx += (targetVx - player.vx) * Math.min(1, accel * dt);
-      if (Math.abs(player.vx) < 2 && dir === 0) player.vx = 0;
-      player.vy = Math.min(player.vy + GRAVITY * dt, MAX_FALL_SPEED);
-
-      if (player.onGround) {
-        player.coyoteTimer = 0.09;
-      } else {
-        player.coyoteTimer -= dt;
-      }
-
-      if (jumpPressed && player.coyoteTimer > 0) {
-        player.vy = JUMP_FORCE;
-        player.onGround = false;
-        player.coyoteTimer = 0;
-        spawnParticles(playerCenterX, player.y + player.h, "#94a3b8", 6);
-      }
-
-      // Horizontal move & collision
-      player.x += player.vx * dt;
-      if (player.x < 0) player.x = 0;
-      if (player.x + player.w > W) player.x = W - player.w;
-
-      for (const p of allPlatforms) {
-        if (rectsOverlap(player, p)) {
-          if (player.vx > 0) player.x = p.x - player.w;
-          else if (player.vx < 0) player.x = p.x + p.w;
+      let overlappingRope = null;
+      for (const r of lvl.ropes) {
+        if (
+          Math.abs(playerCenterX - r.x) < 18 &&
+          player.y + player.h >= r.y1 &&
+          player.y <= r.y2
+        ) {
+          overlappingRope = r;
+          break;
         }
       }
 
-      // Vertical move & collision
-      player.y += player.vy * dt;
-      player.onGround = false;
-      for (const p of allPlatforms) {
-        if (rectsOverlap(player, p)) {
-          if (player.vy > 0) {
-            player.y = p.y - player.h;
-            player.vy = 0;
-            player.onGround = true;
-            if (p.y < 560 && !p.visited) {
-              p.visited = true;
-              score += 50;
-            }
-          } else if (player.vy < 0) {
-            player.y = p.y + p.h;
-            player.vy = 0;
+      // Grab rope when pressing up/down while overlapping
+      if (!player.onRope && overlappingRope && (moveUp || moveDown)) {
+        player.onRope = true;
+        player.activeRope = overlappingRope;
+        player.vx = 0;
+        player.vy = 0;
+        player.x = overlappingRope.x - player.w / 2;
+      }
+
+      if (player.onRope) {
+        // Climbing movement
+        let climbDir = 0;
+        if (moveUp) climbDir -= 1;
+        if (moveDown) climbDir += 1;
+
+        player.vy = climbDir * CLIMB_SPEED;
+        player.vx = 0;
+
+        if (moveLeft) player.facing = -1;
+        if (moveRight) player.facing = 1;
+
+        player.y += player.vy * dt;
+
+        // Clamp to rope bounds
+        const r = player.activeRope;
+        if (player.y + player.h < r.y1) {
+          player.onRope = false;
+          player.activeRope = null;
+        } else if (player.y > r.y2 - 8) {
+          player.onRope = false;
+          player.activeRope = null;
+        }
+
+        // Jump off rope with Space or horizontal + jump
+        if (jumpPressed && keys["Space"]) {
+          player.onRope = false;
+          player.activeRope = null;
+          player.vy = JUMP_FORCE * 0.92;
+          if (moveLeft) player.vx = -MOVE_SPEED;
+          else if (moveRight) player.vx = MOVE_SPEED;
+          spawnParticles(playerCenterX, player.y + player.h, "#cbd5e1", 6);
+        }
+
+        if (climbDir !== 0) player.animTime += dt * 8;
+      } else {
+        // Standard platformer movement with smooth acceleration & deceleration
+        let dir = 0;
+        if (moveLeft) dir -= 1;
+        if (moveRight) dir += 1;
+
+        if (dir !== 0) {
+          player.facing = dir;
+          player.animTime += dt * 10;
+        }
+
+        const targetVx = dir * MOVE_SPEED;
+        const accel = player.onGround ? 18 : 12;
+        player.vx += (targetVx - player.vx) * Math.min(1, accel * dt);
+        if (Math.abs(player.vx) < 2 && dir === 0) player.vx = 0;
+        player.vy = Math.min(player.vy + GRAVITY * dt, MAX_FALL_SPEED);
+
+        if (player.onGround) {
+          player.coyoteTimer = 0.09;
+        } else {
+          player.coyoteTimer -= dt;
+        }
+
+        if (jumpPressed && player.coyoteTimer > 0) {
+          player.vy = JUMP_FORCE;
+          player.onGround = false;
+          player.coyoteTimer = 0;
+          spawnParticles(playerCenterX, player.y + player.h, "#94a3b8", 6);
+        }
+
+        // Horizontal move & collision
+        player.x += player.vx * dt;
+        if (player.x < 0) player.x = 0;
+        if (player.x + player.w > W) player.x = W - player.w;
+
+        for (const p of allPlatforms) {
+          if (rectsOverlap(player, p)) {
+            if (player.vx > 0) player.x = p.x - player.w;
+            else if (player.vx < 0) player.x = p.x + p.w;
           }
         }
-      }
 
-      // Pitfall check
-      if (player.y > H + 20) {
-        hurtPlayer();
+        // Vertical move & collision
+        player.y += player.vy * dt;
+        player.onGround = false;
+        for (const p of allPlatforms) {
+          if (rectsOverlap(player, p)) {
+            if (player.vy > 0) {
+              player.y = p.y - player.h;
+              player.vy = 0;
+              player.onGround = true;
+              if (p.y < 560 && !p.visited) {
+                p.visited = true;
+                score += 50;
+              }
+            } else if (player.vy < 0) {
+              player.y = p.y + p.h;
+              player.vy = 0;
+            }
+          }
+        }
+
+        // Pitfall check
+        if (player.y > H + 20) {
+          hurtPlayer();
+        }
       }
-    }
     }
 
     jumpPressed = false;
