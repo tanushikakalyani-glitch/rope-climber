@@ -71,37 +71,22 @@
   // 3 handcrafted single-screen levels
   const LEVELS = [
     {
-      spawn: { x: 50, y: 520 },
-      goal: { x: 870, y: 74, w: 34, h: 46 },
+      // Level 1: Guided beginner stage with 3 progressively higher ledges
+      spawn: { x: 70, y: 520 },
+      goal: { x: 800, y: 124, w: 34, h: 46 },
       platforms: [
-        { x: 0, y: 568, w: 960, h: 32 },
-        { x: 180, y: 455, w: 230, h: 18 },
-        { x: 500, y: 420, w: 220, h: 18 },
-        { x: 760, y: 340, w: 160, h: 18 },
-        { x: 420, y: 270, w: 240, h: 18 },
-        { x: 120, y: 240, w: 200, h: 18 },
-        { x: 260, y: 120, w: 220, h: 18 },
-        { x: 640, y: 120, w: 280, h: 18 }
+        { x: 0, y: 568, w: 960, h: 32 },     // Ground
+        { x: 180, y: 425, w: 230, h: 18 },   // Ledge 1
+        { x: 430, y: 295, w: 230, h: 18 },   // Ledge 2
+        { x: 670, y: 170, w: 220, h: 18 }    // Ledge 3 (Summit)
       ],
-      ropes: [
-        { x: 250, y1: 455, y2: 568 },
-        { x: 620, y1: 270, y2: 420 },
-        { x: 820, y1: 120, y2: 340 },
-        { x: 200, y1: 120, y2: 240 }
-      ],
+      ropes: [],
       gems: [
-        { x: 300, y: 420 },
-        { x: 590, y: 385 },
-        { x: 840, y: 305 },
-        { x: 500, y: 235 },
-        { x: 180, y: 205 },
-        { x: 370, y: 85 },
-        { x: 740, y: 85 }
+        { x: 295, y: 390 },
+        { x: 545, y: 260 },
+        { x: 740, y: 135 }
       ],
-      spikes: [
-        { x: 430, y: 554, w: 60, h: 14 },
-        { x: 730, y: 554, w: 60, h: 14 }
-      ]
+      spikes: []
     },
     {
       spawn: { x: 48, y: 520 },
@@ -888,6 +873,33 @@
       ctx.fillRect(pt.x, pt.y, pt.size, pt.size);
     }
     ctx.globalAlpha = 1;
+
+    // On-screen guided instructions for Level 1
+    if (currentLevelIdx === 0 && gameState === "playing") {
+      ctx.save();
+      ctx.font = "bold 14px system-ui, sans-serif";
+      ctx.textAlign = "center";
+
+      let hint = "Step 1: Move near a ledge and press E to extend & attach your rope";
+      if (grapple.state === "attached") {
+        hint = "Step 2: Hold R to retract the rope & climb up! (Space to release)";
+      } else if (player.y < 310) {
+        hint = "Step 3: Extend (E) & retract (R) to reach the summit flag!";
+      }
+
+      const boxW = Math.min(560, ctx.measureText(hint).width + 32);
+      ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
+      ctx.strokeStyle = "rgba(245, 158, 11, 0.6)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(W / 2 - boxW / 2, 16, boxW, 34, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#fde68a";
+      ctx.fillText(hint, W / 2, 38);
+      ctx.restore();
+    }
   }
 
   function loop(timestamp) {
