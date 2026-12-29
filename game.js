@@ -356,7 +356,7 @@
 
       if (climbDir !== 0) player.animTime += dt * 8;
     } else {
-      // Standard platformer movement
+      // Standard platformer movement with smooth acceleration & deceleration
       let dir = 0;
       if (moveLeft) dir -= 1;
       if (moveRight) dir += 1;
@@ -366,7 +366,10 @@
         player.animTime += dt * 10;
       }
 
-      player.vx = dir * MOVE_SPEED;
+      const targetVx = dir * MOVE_SPEED;
+      const accel = player.onGround ? 18 : 12;
+      player.vx += (targetVx - player.vx) * Math.min(1, accel * dt);
+      if (Math.abs(player.vx) < 2 && dir === 0) player.vx = 0;
       player.vy = Math.min(player.vy + GRAVITY * dt, MAX_FALL_SPEED);
 
       if (player.onGround) {
