@@ -4,6 +4,8 @@
 
   const levelDisplay = document.getElementById("level-display");
   const scoreDisplay = document.getElementById("score-display");
+  const timeDisplay = document.getElementById("time-display");
+  const energyDisplay = document.getElementById("energy-display");
   const livesDisplay = document.getElementById("lives-display");
 
   const overlay = document.getElementById("overlay");
@@ -32,6 +34,7 @@
   let currentLevelIdx = 0;
   let score = 0;
   let lives = 3;
+  let timeLeft = 90;
   let lastTime = 0;
   let particles = [];
   let levelGems = [];
@@ -179,6 +182,8 @@
   function updateHUD() {
     levelDisplay.textContent = currentLevelIdx + 1;
     scoreDisplay.textContent = score;
+    timeDisplay.textContent = `${Math.ceil(timeLeft)}s`;
+    energyDisplay.textContent = `${Math.ceil(ropeEnergy)}%`;
     livesDisplay.textContent = lives;
   }
 
@@ -195,6 +200,7 @@
     grapple.state = "idle";
     ropeEnergy = MAX_ROPE_ENERGY;
     ropeWarningTimer = 0;
+    timeLeft = 90;
     levelGems = lvl.gems.map((g) => ({ x: g.x, y: g.y, collected: false, bob: Math.random() * Math.PI * 2 }));
     hazards = lvl.spikes;
     levelSwitches = (lvl.switches || []).map((s) => ({ ...s, activated: false }));
@@ -378,6 +384,15 @@
 
     if (player.invulnTimer > 0) player.invulnTimer -= dt;
     if (ropeWarningTimer > 0) ropeWarningTimer -= dt;
+
+    timeLeft = Math.max(0, timeLeft - dt);
+    if (timeLeft <= 0) {
+      gameState = "gameover";
+      showOverlay("Time's Up!", `Final Score: ${score}. Better luck next climb!`, "Play Again");
+      updateHUD();
+      return;
+    }
+    updateHUD();
 
     // Update extendable grappling rope
     if (grapple.state === "extending") {
