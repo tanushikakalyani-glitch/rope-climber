@@ -76,7 +76,7 @@
     length: 0
   };
 
-  // 3 handcrafted single-screen levels
+  // 2 handcrafted single-screen levels
   const LEVELS = [
     {
       // Level 1: Guided beginner stage with 3 progressively higher ledges
@@ -137,44 +137,6 @@
       ],
       conditionalPlatforms: [
         { x: 515, y: 98, w: 175, h: 18 }
-      ]
-    },
-    {
-      spawn: { x: 460, y: 520 },
-      goal: { x: 463, y: 54, w: 34, h: 46 },
-      platforms: [
-        { x: 340, y: 568, w: 280, h: 32 },
-        { x: 90, y: 480, w: 180, h: 18 },
-        { x: 690, y: 480, w: 180, h: 18 },
-        { x: 250, y: 375, w: 180, h: 18 },
-        { x: 530, y: 375, w: 180, h: 18 },
-        { x: 80, y: 260, w: 190, h: 18 },
-        { x: 690, y: 260, w: 190, h: 18 },
-        { x: 340, y: 210, w: 280, h: 18 },
-        { x: 400, y: 100, w: 160, h: 18 }
-      ],
-      ropes: [
-        { x: 180, y1: 260, y2: 480 },
-        { x: 780, y1: 260, y2: 480 },
-        { x: 340, y1: 210, y2: 375 },
-        { x: 620, y1: 210, y2: 375 },
-        { x: 480, y1: 100, y2: 210 }
-      ],
-      gems: [
-        { x: 140, y: 445 },
-        { x: 820, y: 445 },
-        { x: 310, y: 340 },
-        { x: 650, y: 340 },
-        { x: 130, y: 225 },
-        { x: 830, y: 225 },
-        { x: 420, y: 175 },
-        { x: 540, y: 175 }
-      ],
-      spikes: [
-        { x: 360, y: 554, w: 45, h: 14 },
-        { x: 555, y: 554, w: 45, h: 14 },
-        { x: 370, y: 196, w: 45, h: 14 },
-        { x: 545, y: 196, w: 45, h: 14 }
       ]
     }
   ];
@@ -240,7 +202,7 @@
     updateHUD();
     if (lives <= 0) {
       gameState = "gameover";
-      showOverlay("Game Over", `Final Score: ${score}. Better luck next climb!`, "Play Again");
+      showOverlay("Fell into a Hazard!", `Final Score: ${score}. Watch out for spikes and bottomless gaps!`, "Play Again");
     } else {
       loadLevel(currentLevelIdx);
     }
@@ -686,6 +648,23 @@
       }
     }
 
+    // Lose if rope energy is exhausted in Level 2 and player cannot reach the summit
+    if (
+      currentLevelIdx === 1 &&
+      ropeEnergy <= 0 &&
+      grapple.state === "idle" &&
+      !player.onRope &&
+      player.y > 110
+    ) {
+      gameState = "gameover";
+      showOverlay(
+        "Resources Exhausted!",
+        `Your rope energy ran out before you could reach the summit. Final Score: ${score}`,
+        "Play Again"
+      );
+      return;
+    }
+
     // Goal flag check
     if (rectsOverlap(player, lvl.goal)) {
       score += 250;
@@ -702,7 +681,7 @@
         gameState = "victory";
         showOverlay(
           "You Conquered the Summit!",
-          `All 3 levels cleared! Final Score: ${score}`,
+          `Both levels cleared! Final Score: ${score}`,
           "Play Again"
         );
       }
