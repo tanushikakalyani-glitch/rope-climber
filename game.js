@@ -795,6 +795,20 @@
     ctx.arc(810, 95, 24, 0, Math.PI * 2);
     ctx.fill();
 
+    // Soft drifting clouds
+    ctx.fillStyle = "rgba(148, 163, 184, 0.12)";
+    const cloudPositions = [
+      { x: 130, y: 85, w: 90 },
+      { x: 420, y: 65, w: 120 },
+      { x: 650, y: 115, w: 80 }
+    ];
+    for (const c of cloudPositions) {
+      ctx.beginPath();
+      ctx.roundRect(c.x, c.y, c.w, 22, 11);
+      ctx.roundRect(c.x + 16, c.y - 10, c.w * 0.6, 18, 9);
+      ctx.fill();
+    }
+
     // Distant mountain silhouettes
     ctx.fillStyle = "#0f172a";
     ctx.beginPath();
