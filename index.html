@@ -9,35 +9,49 @@
 <body>
   <div class="game-shell">
     <header class="hud">
-      <div class="hud-title">Rope climb(G0537)</div>
-      <div class="hud-stats">
-        <span class="stat">Level: <strong id="level-display">1</strong>/3</span>
-        <span class="stat">Score: <strong id="score-display">0</strong></span>
-        <span class="stat">Lives: <strong id="lives-display">3</strong></span>
+      <div class="hud-brand">
+        <span class="brand-badge">G0537</span>
+        <h1 class="hud-title">Rope climb(G0537)</h1>
+      </div>
+      <div class="hud-right">
+        <div class="hud-stats">
+          <span class="stat">Level <strong id="level-display">1</strong>/3</span>
+          <span class="stat">Score <strong id="score-display">0</strong></span>
+          <span class="stat">Lives <strong id="lives-display">3</strong></span>
+        </div>
+        <div class="hud-actions">
+          <button id="hud-start-btn" class="btn-action btn-start">Start</button>
+          <button id="hud-restart-btn" class="btn-action btn-restart">Restart</button>
+        </div>
       </div>
     </header>
 
-    <div class="canvas-wrap">
-      <canvas id="gameCanvas" width="960" height="600"></canvas>
+    <main class="main-layout">
+      <div class="canvas-wrap">
+        <canvas id="gameCanvas" width="960" height="600"></canvas>
 
-      <div id="overlay" class="overlay">
-        <div class="overlay-card">
-          <h1 id="overlay-title">Rope climb(G0537)</h1>
-          <p id="overlay-subtitle">Climb the ropes, collect gems, and reach the summit flag!</p>
-          <div class="controls-box">
-            <div><kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd> Move</div>
-            <div><kbd>W</kbd> <kbd>S</kbd> or <kbd>↑</kbd> <kbd>↓</kbd> Climb Rope</div>
-            <div><kbd>Space</kbd> / <kbd>W</kbd> / <kbd>↑</kbd> Jump</div>
-            <div><kbd>R</kbd> Restart Level</div>
+        <div id="overlay" class="overlay">
+          <div class="overlay-card">
+            <h2 id="overlay-title">Rope climb(G0537)</h2>
+            <p id="overlay-subtitle">Climb the ropes, collect gems, and reach the summit flag!</p>
+            <button id="start-btn" class="btn-primary">Start Game</button>
           </div>
-          <button id="start-btn" class="btn-primary">Start Game</button>
         </div>
       </div>
-    </div>
 
-    <footer class="footer-hint">
-      Move: A/D or Arrows • Climb: W/S or Up/Down • Jump: Space • Restart: R
-    </footer>
+      <aside class="instructions-panel" aria-label="Game Instructions">
+        <h2>How to Play</h2>
+        <ul class="instructions-list">
+          <li><kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd> <span>Move left &amp; right</span></li>
+          <li><kbd>W</kbd> <kbd>S</kbd> or <kbd>↑</kbd> <kbd>↓</kbd> <span>Climb up &amp; down ropes</span></li>
+          <li><kbd>Space</kbd> / <kbd>W</kbd> / <kbd>↑</kbd> <span>Jump (Space jumps off ropes)</span></li>
+          <li><kbd>R</kbd> <span>Restart current level</span></li>
+        </ul>
+        <p class="instructions-tip">
+          Collect cyan gems for +100 pts, avoid red spikes, and reach the amber summit flag to advance.
+        </p>
+      </aside>
+    </main>
   </div>
 
   <script src="game.js"></script>

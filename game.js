@@ -10,6 +10,8 @@
   const overlayTitle = document.getElementById("overlay-title");
   const overlaySubtitle = document.getElementById("overlay-subtitle");
   const startBtn = document.getElementById("start-btn");
+  const hudStartBtn = document.getElementById("hud-start-btn");
+  const hudRestartBtn = document.getElementById("hud-restart-btn");
 
   const W = canvas.width;
   const H = canvas.height;
@@ -244,6 +246,20 @@
       startGame();
     } else if (gameState === "levelClear") {
       currentLevelIdx += 1;
+      loadLevel(currentLevelIdx);
+      gameState = "playing";
+      hideOverlay();
+    }
+  });
+
+  hudStartBtn.addEventListener("click", () => {
+    startGame();
+  });
+
+  hudRestartBtn.addEventListener("click", () => {
+    if (gameState === "menu") {
+      startGame();
+    } else {
       loadLevel(currentLevelIdx);
       gameState = "playing";
       hideOverlay();
