@@ -205,6 +205,9 @@
     hazards = lvl.spikes;
     levelSwitches = (lvl.switches || []).map((s) => ({ ...s, activated: false }));
     activePlatforms = (lvl.conditionalPlatforms || []).map((p) => ({ ...p, active: false }));
+    for (const p of lvl.platforms) {
+      p.visited = false;
+    }
     particles = [];
     updateHUD();
   }
@@ -354,6 +357,7 @@
             const sy = sw.y + sw.h / 2;
             if (Math.hypot(px - sx, py - sy) < 52) {
               sw.activated = true;
+              score += 150;
               if (activePlatforms[sw.targetPlatformIdx]) {
                 activePlatforms[sw.targetPlatformIdx].active = true;
                 const cp = activePlatforms[sw.targetPlatformIdx];
@@ -409,6 +413,7 @@
       const distFromPlayer = Math.hypot(grapple.tipX - playerCenterX, grapple.tipY - (player.y + 8));
       if (distFromPlayer >= MAX_ROPE_RANGE || grapple.tipX < 0 || grapple.tipX > W || grapple.tipY < 0 || grapple.tipY > H) {
         grapple.state = "idle";
+        score = Math.max(0, score - 10);
       } else {
         for (const p of allPlatforms) {
           if (
@@ -515,6 +520,10 @@
               player.y = p.y - player.h;
               player.vy = 0;
               player.onGround = true;
+              if (p.y < 560 && !p.visited) {
+                p.visited = true;
+                score += 50;
+              }
             } else if (player.vy < 0) {
               player.y = p.y + p.h;
               player.vy = 0;
@@ -634,6 +643,10 @@
             player.y = p.y - player.h;
             player.vy = 0;
             player.onGround = true;
+            if (p.y < 560 && !p.visited) {
+              p.visited = true;
+              score += 50;
+            }
           } else if (player.vy < 0) {
             player.y = p.y + p.h;
             player.vy = 0;
