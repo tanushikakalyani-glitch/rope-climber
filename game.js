@@ -247,6 +247,8 @@
     if (gameState === "menu") {
       startGame();
     } else {
+      score = 0;
+      lives = 3;
       loadLevel(currentLevelIdx);
       gameState = "playing";
       hideOverlay();
