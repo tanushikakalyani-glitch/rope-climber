@@ -475,19 +475,59 @@
   }
 
   function drawBackground() {
+    // Twilight sky gradient
     const grad = ctx.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, "#0f172a");
+    grad.addColorStop(0, "#0b1120");
+    grad.addColorStop(0.55, "#172554");
     grad.addColorStop(1, "#1e293b");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, H);
 
-    // Subtle grid/stars
-    ctx.fillStyle = "rgba(148, 163, 184, 0.12)";
-    for (let x = 40; x < W; x += 80) {
-      for (let y = 40; y < H; y += 80) {
-        ctx.fillRect(x, y, 2, 2);
-      }
+    // Stars
+    ctx.fillStyle = "rgba(226, 232, 240, 0.35)";
+    for (let i = 0; i < 36; i++) {
+      const sx = (i * 173 + 29) % W;
+      const sy = (i * 97 + 17) % (H * 0.55);
+      const size = (i % 3 === 0) ? 2.5 : 1.5;
+      ctx.fillRect(sx, sy, size, size);
     }
+
+    // Moon
+    ctx.fillStyle = "rgba(253, 230, 138, 0.14)";
+    ctx.beginPath();
+    ctx.arc(810, 95, 42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#fef3c7";
+    ctx.beginPath();
+    ctx.arc(810, 95, 24, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Distant mountain silhouettes
+    ctx.fillStyle = "#0f172a";
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    ctx.lineTo(0, 390);
+    ctx.lineTo(140, 290);
+    ctx.lineTo(290, 380);
+    ctx.lineTo(470, 250);
+    ctx.lineTo(660, 370);
+    ctx.lineTo(820, 280);
+    ctx.lineTo(W, 350);
+    ctx.lineTo(W, H);
+    ctx.closePath();
+    ctx.fill();
+
+    // Mid-ground hills
+    ctx.fillStyle = "#162032";
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    ctx.lineTo(0, 460);
+    ctx.quadraticCurveTo(180, 405, 360, 465);
+    ctx.quadraticCurveTo(560, 515, 740, 445);
+    ctx.quadraticCurveTo(860, 405, W, 455);
+    ctx.lineTo(W, H);
+    ctx.closePath();
+    ctx.fill();
   }
 
   function draw() {
@@ -512,13 +552,38 @@
       }
     }
 
-    // Draw platforms
+    // Draw platforms (ground vs elevated ledges)
     for (const p of lvl.platforms) {
-      ctx.fillStyle = "#334155";
-      ctx.fillRect(p.x, p.y, p.w, p.h);
-      ctx.fillStyle = "#475569";
-      ctx.fillRect(p.x, p.y, p.w, 4);
+      const isGround = p.y >= 560;
+      if (isGround) {
+        ctx.fillStyle = "#292524";
+        ctx.fillRect(p.x, p.y, p.w, p.h);
+        ctx.fillStyle = "#15803d";
+        ctx.fillRect(p.x, p.y, p.w, 7);
+        ctx.fillStyle = "#22c55e";
+        ctx.fillRect(p.x, p.y, p.w, 2);
+      } else {
+        ctx.fillStyle = "#334155";
+        ctx.fillRect(p.x, p.y, p.w, p.h);
+        ctx.fillStyle = "#64748b";
+        ctx.fillRect(p.x, p.y, p.w, 4);
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(p.x, p.y + p.h - 3, p.w, 3);
+      }
     }
+
+    // Draw visible starting point marker
+    const sp = lvl.spawn;
+    const padX = sp.x - 6;
+    const padY = sp.y + player.h;
+    ctx.fillStyle = "#22c55e";
+    ctx.fillRect(padX, padY - 4, 36, 4);
+    ctx.fillStyle = "rgba(34, 197, 94, 0.18)";
+    ctx.fillRect(padX, padY - 22, 36, 18);
+    ctx.fillStyle = "#86efac";
+    ctx.font = "bold 10px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("START", padX + 18, padY - 9);
 
     // Draw spikes
     ctx.fillStyle = "#ef4444";
