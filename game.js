@@ -36,6 +36,8 @@
   let particles = [];
   let levelGems = [];
   let hazards = [];
+  let levelSwitches = [];
+  let activePlatforms = [];
 
   const player = {
     x: 60,
@@ -123,6 +125,12 @@
         { x: 500, y: 376, w: 50, h: 14 },
         { x: 470, y: 201, w: 50, h: 14 },
         { x: 735, y: 86, w: 45, h: 14 }
+      ],
+      switches: [
+        { x: 185, y: 175, w: 22, h: 20, targetPlatformIdx: 0 }
+      ],
+      conditionalPlatforms: [
+        { x: 515, y: 98, w: 175, h: 18 }
       ]
     },
     {
@@ -184,6 +192,8 @@
     grapple.state = "idle";
     levelGems = lvl.gems.map((g) => ({ x: g.x, y: g.y, collected: false, bob: Math.random() * Math.PI * 2 }));
     hazards = lvl.spikes;
+    levelSwitches = (lvl.switches || []).map((s) => ({ ...s, activated: false }));
+    activePlatforms = (lvl.conditionalPlatforms || []).map((p) => ({ ...p, active: false }));
     particles = [];
     updateHUD();
   }
@@ -317,6 +327,25 @@
         const py = player.y + 8;
         launchGrapple(px + player.facing * 110, py - 220);
       }
+      if (e.code === "KeyF" && gameState === "playing") {
+        const px = player.x + player.w / 2;
+        const py = player.y + player.h / 2;
+        for (const sw of levelSwitches) {
+          if (!sw.activated) {
+            const sx = sw.x + sw.w / 2;
+            const sy = sw.y + sw.h / 2;
+            if (Math.hypot(px - sx, py - sy) < 52) {
+              sw.activated = true;
+              if (activePlatforms[sw.targetPlatformIdx]) {
+                activePlatforms[sw.targetPlatformIdx].active = true;
+                const cp = activePlatforms[sw.targetPlatformIdx];
+                spawnParticles(cp.x + cp.w / 2, cp.y + cp.h / 2, "#22c55e", 16);
+              }
+              spawnParticles(sx, sy, "#22c55e", 12);
+            }
+          }
+        }
+      }
     }
     keys[e.code] = true;
   });
@@ -329,6 +358,7 @@
     if (gameState !== "playing") return;
 
     const lvl = LEVELS[currentLevelIdx];
+    const allPlatforms = lvl.platforms.concat(activePlatforms.filter((p) => p.active));
     const moveLeft = keys["KeyA"] || keys["ArrowLeft"];
     const moveRight = keys["KeyD"] || keys["ArrowRight"];
     const moveUp = keys["KeyW"] || keys["ArrowUp"];
@@ -345,15 +375,14 @@
       if (distFromPlayer >= MAX_ROPE_RANGE || grapple.tipX < 0 || grapple.tipX > W || grapple.tipY < 0 || grapple.tipY > H) {
         grapple.state = "idle";
       } else {
-        for (const p of lvl.platforms) {
-          // Only attach to elevated ledges (ignore ground platform)
-          if (p.y >= 560) continue;
+        for (const p of allPlatforms) {
           if (
             grapple.tipX >= p.x &&
             grapple.tipX <= p.x + p.w &&
             grapple.tipY >= p.y &&
             grapple.tipY <= p.y + p.h
           ) {
+            if (p.y >= 560) continue;
             grapple.state = "attached";
             grapple.anchorX = grapple.tipX;
             grapple.anchorY = grapple.tipY;
@@ -425,7 +454,7 @@
           player.x = W - player.w;
           player.vx = 0;
         }
-        for (const p of lvl.platforms) {
+        for (const p of allPlatforms) {
           if (rectsOverlap(player, p)) {
             if (player.vx > 0) player.x = p.x - player.w;
             else if (player.vx < 0) player.x = p.x + p.w;
@@ -435,7 +464,7 @@
 
         player.y += player.vy * dt;
         player.onGround = false;
-        for (const p of lvl.platforms) {
+        for (const p of allPlatforms) {
           if (rectsOverlap(player, p)) {
             if (player.vy > 0) {
               player.y = p.y - player.h;
@@ -544,7 +573,7 @@
       if (player.x < 0) player.x = 0;
       if (player.x + player.w > W) player.x = W - player.w;
 
-      for (const p of lvl.platforms) {
+      for (const p of allPlatforms) {
         if (rectsOverlap(player, p)) {
           if (player.vx > 0) player.x = p.x - player.w;
           else if (player.vx < 0) player.x = p.x + p.w;
@@ -554,7 +583,7 @@
       // Vertical move & collision
       player.y += player.vy * dt;
       player.onGround = false;
-      for (const p of lvl.platforms) {
+      for (const p of allPlatforms) {
         if (rectsOverlap(player, p)) {
           if (player.vy > 0) {
             player.y = p.y - player.h;
@@ -691,6 +720,7 @@
   function draw() {
     drawBackground();
     const lvl = LEVELS[currentLevelIdx];
+    const allPlatforms = lvl.platforms.concat(activePlatforms.filter((p) => p.active));
 
     // Draw static ropes
     for (const r of lvl.ropes) {
@@ -751,6 +781,41 @@
         ctx.fillRect(p.x, p.y, p.w, 4);
         ctx.fillStyle = "#1e293b";
         ctx.fillRect(p.x, p.y + p.h - 3, p.w, 3);
+      }
+    }
+
+    // Draw conditional bridge platforms
+    for (const cp of activePlatforms) {
+      if (cp.active) {
+        ctx.fillStyle = "#16a34a";
+        ctx.fillRect(cp.x, cp.y, cp.w, cp.h);
+        ctx.fillStyle = "#4ade80";
+        ctx.fillRect(cp.x, cp.y, cp.w, 4);
+      } else {
+        ctx.save();
+        ctx.setLineDash([6, 4]);
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.45)";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(cp.x, cp.y, cp.w, cp.h);
+        ctx.restore();
+      }
+    }
+
+    // Draw interactive switches
+    for (const sw of levelSwitches) {
+      ctx.fillStyle = "#475569";
+      ctx.fillRect(sw.x, sw.y + sw.h - 5, sw.w, 5);
+      ctx.fillStyle = sw.activated ? "#22c55e" : "#ef4444";
+      ctx.fillRect(sw.x + 5, sw.y + 3, sw.w - 10, sw.h - 8);
+
+      if (!sw.activated) {
+        const dist = Math.hypot(player.x + player.w / 2 - (sw.x + sw.w / 2), player.y + player.h / 2 - (sw.y + sw.h / 2));
+        if (dist < 65) {
+          ctx.fillStyle = "#fde68a";
+          ctx.font = "bold 11px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("Press F", sw.x + sw.w / 2, sw.y - 6);
+        }
       }
     }
 
