@@ -1,0 +1,607 @@
+(() => {
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+
+  const levelDisplay = document.getElementById("level-display");
+  const scoreDisplay = document.getElementById("score-display");
+  const livesDisplay = document.getElementById("lives-display");
+
+  const overlay = document.getElementById("overlay");
+  const overlayTitle = document.getElementById("overlay-title");
+  const overlaySubtitle = document.getElementById("overlay-subtitle");
+  const startBtn = document.getElementById("start-btn");
+
+  const W = canvas.width;
+  const H = canvas.height;
+
+  // Physics constants
+  const GRAVITY = 1350;
+  const MOVE_SPEED = 240;
+  const CLIMB_SPEED = 185;
+  const JUMP_FORCE = -520;
+  const MAX_FALL_SPEED = 700;
+
+  // Input state
+  const keys = Object.create(null);
+  let jumpPressed = false;
+
+  // Game state
+  let gameState = "menu"; // "menu" | "playing" | "levelClear" | "gameover" | "victory"
+  let currentLevelIdx = 0;
+  let score = 0;
+  let lives = 3;
+  let lastTime = 0;
+  let particles = [];
+  let levelGems = [];
+  let hazards = [];
+
+  const player = {
+    x: 60,
+    y: 500,
+    w: 24,
+    h: 34,
+    vx: 0,
+    vy: 0,
+    onGround: false,
+    onRope: false,
+    activeRope: null,
+    facing: 1,
+    animTime: 0,
+    coyoteTimer: 0,
+    invulnTimer: 0
+  };
+
+  // 3 handcrafted single-screen levels
+  const LEVELS = [
+    {
+      spawn: { x: 50, y: 520 },
+      goal: { x: 870, y: 74, w: 34, h: 46 },
+      platforms: [
+        { x: 0, y: 568, w: 960, h: 32 },
+        { x: 180, y: 455, w: 230, h: 18 },
+        { x: 500, y: 420, w: 220, h: 18 },
+        { x: 760, y: 340, w: 160, h: 18 },
+        { x: 420, y: 270, w: 240, h: 18 },
+        { x: 120, y: 240, w: 200, h: 18 },
+        { x: 260, y: 120, w: 220, h: 18 },
+        { x: 640, y: 120, w: 280, h: 18 }
+      ],
+      ropes: [
+        { x: 250, y1: 455, y2: 568 },
+        { x: 620, y1: 270, y2: 420 },
+        { x: 820, y1: 120, y2: 340 },
+        { x: 200, y1: 120, y2: 240 }
+      ],
+      gems: [
+        { x: 300, y: 420 },
+        { x: 590, y: 385 },
+        { x: 840, y: 305 },
+        { x: 500, y: 235 },
+        { x: 180, y: 205 },
+        { x: 370, y: 85 },
+        { x: 740, y: 85 }
+      ],
+      spikes: [
+        { x: 430, y: 554, w: 60, h: 14 },
+        { x: 730, y: 554, w: 60, h: 14 }
+      ]
+    },
+    {
+      spawn: { x: 48, y: 520 },
+      goal: { x: 80, y: 64, w: 34, h: 46 },
+      platforms: [
+        { x: 0, y: 568, w: 260, h: 32 },
+        { x: 360, y: 568, w: 240, h: 32 },
+        { x: 700, y: 568, w: 260, h: 32 },
+        { x: 200, y: 445, w: 190, h: 18 },
+        { x: 540, y: 430, w: 200, h: 18 },
+        { x: 770, y: 320, w: 150, h: 18 },
+        { x: 460, y: 275, w: 210, h: 18 },
+        { x: 180, y: 250, w: 190, h: 18 },
+        { x: 40, y: 110, w: 210, h: 18 },
+        { x: 380, y: 135, w: 230, h: 18 }
+      ],
+      ropes: [
+        { x: 220, y1: 445, y2: 568 },
+        { x: 640, y1: 275, y2: 430 },
+        { x: 845, y1: 180, y2: 320 },
+        { x: 225, y1: 110, y2: 250 },
+        { x: 480, y1: 135, y2: 275 }
+      ],
+      gems: [
+        { x: 470, y: 530 },
+        { x: 295, y: 410 },
+        { x: 600, y: 395 },
+        { x: 845, y: 155 },
+        { x: 540, y: 240 },
+        { x: 260, y: 215 },
+        { x: 495, y: 100 }
+      ],
+      spikes: [
+        { x: 385, y: 554, w: 50, h: 14 },
+        { x: 520, y: 261, w: 45, h: 14 },
+        { x: 720, y: 554, w: 50, h: 14 }
+      ]
+    },
+    {
+      spawn: { x: 460, y: 520 },
+      goal: { x: 463, y: 54, w: 34, h: 46 },
+      platforms: [
+        { x: 340, y: 568, w: 280, h: 32 },
+        { x: 90, y: 480, w: 180, h: 18 },
+        { x: 690, y: 480, w: 180, h: 18 },
+        { x: 250, y: 375, w: 180, h: 18 },
+        { x: 530, y: 375, w: 180, h: 18 },
+        { x: 80, y: 260, w: 190, h: 18 },
+        { x: 690, y: 260, w: 190, h: 18 },
+        { x: 340, y: 210, w: 280, h: 18 },
+        { x: 400, y: 100, w: 160, h: 18 }
+      ],
+      ropes: [
+        { x: 180, y1: 260, y2: 480 },
+        { x: 780, y1: 260, y2: 480 },
+        { x: 340, y1: 210, y2: 375 },
+        { x: 620, y1: 210, y2: 375 },
+        { x: 480, y1: 100, y2: 210 }
+      ],
+      gems: [
+        { x: 140, y: 445 },
+        { x: 820, y: 445 },
+        { x: 310, y: 340 },
+        { x: 650, y: 340 },
+        { x: 130, y: 225 },
+        { x: 830, y: 225 },
+        { x: 420, y: 175 },
+        { x: 540, y: 175 }
+      ],
+      spikes: [
+        { x: 360, y: 554, w: 45, h: 14 },
+        { x: 555, y: 554, w: 45, h: 14 },
+        { x: 370, y: 196, w: 45, h: 14 },
+        { x: 545, y: 196, w: 45, h: 14 }
+      ]
+    }
+  ];
+
+  function updateHUD() {
+    levelDisplay.textContent = currentLevelIdx + 1;
+    scoreDisplay.textContent = score;
+    livesDisplay.textContent = lives;
+  }
+
+  function loadLevel(idx) {
+    const lvl = LEVELS[idx];
+    player.x = lvl.spawn.x;
+    player.y = lvl.spawn.y;
+    player.vx = 0;
+    player.vy = 0;
+    player.onGround = false;
+    player.onRope = false;
+    player.activeRope = null;
+    player.invulnTimer = 0.6;
+    levelGems = lvl.gems.map((g) => ({ x: g.x, y: g.y, collected: false, bob: Math.random() * Math.PI * 2 }));
+    hazards = lvl.spikes;
+    particles = [];
+    updateHUD();
+  }
+
+  function spawnParticles(x, y, color, count = 10) {
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 50 + Math.random() * 140;
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 40,
+        life: 0.35 + Math.random() * 0.25,
+        maxLife: 0.6,
+        color,
+        size: 2 + Math.random() * 3
+      });
+    }
+  }
+
+  function rectsOverlap(a, b) {
+    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  }
+
+  function hurtPlayer() {
+    if (player.invulnTimer > 0) return;
+    lives -= 1;
+    spawnParticles(player.x + player.w / 2, player.y + player.h / 2, "#ef4444", 16);
+    updateHUD();
+    if (lives <= 0) {
+      gameState = "gameover";
+      showOverlay("Game Over", `Final Score: ${score}. Better luck next climb!`, "Play Again");
+    } else {
+      loadLevel(currentLevelIdx);
+    }
+  }
+
+  function showOverlay(title, subtitle, btnText) {
+    overlayTitle.textContent = title;
+    overlaySubtitle.textContent = subtitle;
+    startBtn.textContent = btnText;
+    overlay.classList.remove("hidden");
+  }
+
+  function hideOverlay() {
+    overlay.classList.add("hidden");
+  }
+
+  function startGame() {
+    score = 0;
+    lives = 3;
+    currentLevelIdx = 0;
+    loadLevel(currentLevelIdx);
+    gameState = "playing";
+    hideOverlay();
+  }
+
+  startBtn.addEventListener("click", () => {
+    if (gameState === "menu" || gameState === "gameover" || gameState === "victory") {
+      startGame();
+    } else if (gameState === "levelClear") {
+      currentLevelIdx += 1;
+      loadLevel(currentLevelIdx);
+      gameState = "playing";
+      hideOverlay();
+    }
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
+      e.preventDefault();
+    }
+    if (!keys[e.code]) {
+      if (e.code === "Space" || e.code === "KeyW" || e.code === "ArrowUp") {
+        jumpPressed = true;
+      }
+      if (e.code === "KeyR" && gameState === "playing") {
+        loadLevel(currentLevelIdx);
+      }
+    }
+    keys[e.code] = true;
+  });
+
+  window.addEventListener("keyup", (e) => {
+    keys[e.code] = false;
+  });
+
+  function update(dt) {
+    if (gameState !== "playing") return;
+
+    const lvl = LEVELS[currentLevelIdx];
+    const moveLeft = keys["KeyA"] || keys["ArrowLeft"];
+    const moveRight = keys["KeyD"] || keys["ArrowRight"];
+    const moveUp = keys["KeyW"] || keys["ArrowUp"];
+    const moveDown = keys["KeyS"] || keys["ArrowDown"];
+
+    if (player.invulnTimer > 0) player.invulnTimer -= dt;
+
+    // Check rope overlap
+    const playerCenterX = player.x + player.w / 2;
+    const playerCenterY = player.y + player.h / 2;
+    let overlappingRope = null;
+    for (const r of lvl.ropes) {
+      if (
+        Math.abs(playerCenterX - r.x) < 18 &&
+        player.y + player.h >= r.y1 &&
+        player.y <= r.y2
+      ) {
+        overlappingRope = r;
+        break;
+      }
+    }
+
+    // Grab rope when pressing up/down while overlapping
+    if (!player.onRope && overlappingRope && (moveUp || moveDown)) {
+      player.onRope = true;
+      player.activeRope = overlappingRope;
+      player.vx = 0;
+      player.vy = 0;
+      player.x = overlappingRope.x - player.w / 2;
+    }
+
+    if (player.onRope) {
+      // Climbing movement
+      let climbDir = 0;
+      if (moveUp) climbDir -= 1;
+      if (moveDown) climbDir += 1;
+
+      player.vy = climbDir * CLIMB_SPEED;
+      player.vx = 0;
+
+      if (moveLeft) player.facing = -1;
+      if (moveRight) player.facing = 1;
+
+      player.y += player.vy * dt;
+
+      // Clamp to rope bounds
+      const r = player.activeRope;
+      if (player.y + player.h < r.y1) {
+        player.onRope = false;
+        player.activeRope = null;
+      } else if (player.y > r.y2 - 8) {
+        player.onRope = false;
+        player.activeRope = null;
+      }
+
+      // Jump off rope with Space or horizontal + jump
+      if (jumpPressed && keys["Space"]) {
+        player.onRope = false;
+        player.activeRope = null;
+        player.vy = JUMP_FORCE * 0.92;
+        if (moveLeft) player.vx = -MOVE_SPEED;
+        else if (moveRight) player.vx = MOVE_SPEED;
+        spawnParticles(playerCenterX, player.y + player.h, "#cbd5e1", 6);
+      }
+
+      if (climbDir !== 0) player.animTime += dt * 8;
+    } else {
+      // Standard platformer movement
+      let dir = 0;
+      if (moveLeft) dir -= 1;
+      if (moveRight) dir += 1;
+
+      if (dir !== 0) {
+        player.facing = dir;
+        player.animTime += dt * 10;
+      }
+
+      player.vx = dir * MOVE_SPEED;
+      player.vy = Math.min(player.vy + GRAVITY * dt, MAX_FALL_SPEED);
+
+      if (player.onGround) {
+        player.coyoteTimer = 0.09;
+      } else {
+        player.coyoteTimer -= dt;
+      }
+
+      if (jumpPressed && player.coyoteTimer > 0) {
+        player.vy = JUMP_FORCE;
+        player.onGround = false;
+        player.coyoteTimer = 0;
+        spawnParticles(playerCenterX, player.y + player.h, "#94a3b8", 6);
+      }
+
+      // Horizontal move & collision
+      player.x += player.vx * dt;
+      if (player.x < 0) player.x = 0;
+      if (player.x + player.w > W) player.x = W - player.w;
+
+      for (const p of lvl.platforms) {
+        if (rectsOverlap(player, p)) {
+          if (player.vx > 0) player.x = p.x - player.w;
+          else if (player.vx < 0) player.x = p.x + p.w;
+        }
+      }
+
+      // Vertical move & collision
+      player.y += player.vy * dt;
+      player.onGround = false;
+      for (const p of lvl.platforms) {
+        if (rectsOverlap(player, p)) {
+          if (player.vy > 0) {
+            player.y = p.y - player.h;
+            player.vy = 0;
+            player.onGround = true;
+          } else if (player.vy < 0) {
+            player.y = p.y + p.h;
+            player.vy = 0;
+          }
+        }
+      }
+
+      // Pitfall check
+      if (player.y > H + 20) {
+        hurtPlayer();
+      }
+    }
+
+    jumpPressed = false;
+
+    // Collect gems
+    for (const g of levelGems) {
+      g.bob += dt * 4;
+      if (!g.collected) {
+        const dx = playerCenterX - g.x;
+        const dy = playerCenterY - g.y;
+        if (dx * dx + dy * dy < 24 * 24) {
+          g.collected = true;
+          score += 100;
+          updateHUD();
+          spawnParticles(g.x, g.y, "#38bdf8", 12);
+        }
+      }
+    }
+
+    // Spike hazards
+    for (const s of hazards) {
+      if (rectsOverlap(player, s)) {
+        hurtPlayer();
+        break;
+      }
+    }
+
+    // Goal flag check
+    if (rectsOverlap(player, lvl.goal)) {
+      score += 250;
+      updateHUD();
+      spawnParticles(lvl.goal.x + lvl.goal.w / 2, lvl.goal.y + 10, "#f59e0b", 22);
+      if (currentLevelIdx < LEVELS.length - 1) {
+        gameState = "levelClear";
+        showOverlay(
+          `Level ${currentLevelIdx + 1} Complete!`,
+          `Great climb! Current Score: ${score}`,
+          "Next Level"
+        );
+      } else {
+        gameState = "victory";
+        showOverlay(
+          "You Conquered the Summit!",
+          `All 3 levels cleared! Final Score: ${score}`,
+          "Play Again"
+        );
+      }
+    }
+
+    // Update particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.vy += 320 * dt;
+      pt.life -= dt;
+      if (pt.life <= 0) particles.splice(i, 1);
+    }
+  }
+
+  function drawBackground() {
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, "#0f172a");
+    grad.addColorStop(1, "#1e293b");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle grid/stars
+    ctx.fillStyle = "rgba(148, 163, 184, 0.12)";
+    for (let x = 40; x < W; x += 80) {
+      for (let y = 40; y < H; y += 80) {
+        ctx.fillRect(x, y, 2, 2);
+      }
+    }
+  }
+
+  function draw() {
+    drawBackground();
+    const lvl = LEVELS[currentLevelIdx];
+
+    // Draw ropes
+    for (const r of lvl.ropes) {
+      ctx.strokeStyle = "#d97706";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(r.x, r.y1);
+      ctx.lineTo(r.x, r.y2);
+      ctx.stroke();
+
+      // Rope knots
+      ctx.fillStyle = "#fbbf24";
+      for (let y = r.y1 + 14; y < r.y2; y += 22) {
+        ctx.beginPath();
+        ctx.arc(r.x, y, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Draw platforms
+    for (const p of lvl.platforms) {
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(p.x, p.y, p.w, p.h);
+      ctx.fillStyle = "#475569";
+      ctx.fillRect(p.x, p.y, p.w, 4);
+    }
+
+    // Draw spikes
+    ctx.fillStyle = "#ef4444";
+    for (const s of hazards) {
+      const count = Math.floor(s.w / 12);
+      const step = s.w / count;
+      for (let i = 0; i < count; i++) {
+        const sx = s.x + i * step;
+        ctx.beginPath();
+        ctx.moveTo(sx, s.y + s.h);
+        ctx.lineTo(sx + step / 2, s.y);
+        ctx.lineTo(sx + step, s.y + s.h);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    // Draw gems
+    for (const g of levelGems) {
+      if (g.collected) continue;
+      const gy = g.y + Math.sin(g.bob) * 4;
+      ctx.fillStyle = "#38bdf8";
+      ctx.beginPath();
+      ctx.moveTo(g.x, gy - 9);
+      ctx.lineTo(g.x + 8, gy);
+      ctx.lineTo(g.x, gy + 9);
+      ctx.lineTo(g.x - 8, gy);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#bae6fd";
+      ctx.beginPath();
+      ctx.moveTo(g.x, gy - 5);
+      ctx.lineTo(g.x + 4, gy);
+      ctx.lineTo(g.x, gy + 5);
+      ctx.lineTo(g.x - 4, gy);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Draw goal flag
+    const flag = lvl.goal;
+    ctx.fillStyle = "#e2e8f0";
+    ctx.fillRect(flag.x + 4, flag.y, 4, flag.h);
+    ctx.fillStyle = "#f59e0b";
+    ctx.beginPath();
+    ctx.moveTo(flag.x + 8, flag.y + 2);
+    ctx.lineTo(flag.x + 34, flag.y + 12);
+    ctx.lineTo(flag.x + 8, flag.y + 22);
+    ctx.closePath();
+    ctx.fill();
+
+    // Draw player
+    if (player.invulnTimer <= 0 || Math.floor(player.invulnTimer * 16) % 2 === 0) {
+      const px = player.x;
+      const py = player.y;
+
+      // Body
+      ctx.fillStyle = "#22c55e";
+      ctx.fillRect(px + 4, py + 12, player.w - 8, 14);
+
+      // Head
+      ctx.fillStyle = "#fde68a";
+      ctx.beginPath();
+      ctx.arc(px + player.w / 2, py + 7, 7, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Eyes
+      ctx.fillStyle = "#0f172a";
+      const eyeOffset = player.facing > 0 ? 3 : -3;
+      ctx.fillRect(px + player.w / 2 + eyeOffset - 1, py + 5, 2.5, 2.5);
+
+      // Legs
+      ctx.fillStyle = "#1d4ed8";
+      const legSwing = player.onRope || Math.abs(player.vx) > 10 ? Math.sin(player.animTime) * 3 : 0;
+      ctx.fillRect(px + 5, py + 26, 5, 8 + legSwing * 0.4);
+      ctx.fillRect(px + player.w - 10, py + 26, 5, 8 - legSwing * 0.4);
+    }
+
+    // Draw particles
+    for (const pt of particles) {
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.fillStyle = pt.color;
+      ctx.fillRect(pt.x, pt.y, pt.size, pt.size);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function loop(timestamp) {
+    const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
+    lastTime = timestamp;
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  loadLevel(0);
+  requestAnimationFrame((ts) => {
+    lastTime = ts;
+    loop(ts);
+  });
+})();

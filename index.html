@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rope climb(G0537)</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="game-shell">
+    <header class="hud">
+      <div class="hud-title">Rope climb(G0537)</div>
+      <div class="hud-stats">
+        <span class="stat">Level: <strong id="level-display">1</strong>/3</span>
+        <span class="stat">Score: <strong id="score-display">0</strong></span>
+        <span class="stat">Lives: <strong id="lives-display">3</strong></span>
+      </div>
+    </header>
+
+    <div class="canvas-wrap">
+      <canvas id="gameCanvas" width="960" height="600"></canvas>
+
+      <div id="overlay" class="overlay">
+        <div class="overlay-card">
+          <h1 id="overlay-title">Rope climb(G0537)</h1>
+          <p id="overlay-subtitle">Climb the ropes, collect gems, and reach the summit flag!</p>
+          <div class="controls-box">
+            <div><kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd> Move</div>
+            <div><kbd>W</kbd> <kbd>S</kbd> or <kbd>↑</kbd> <kbd>↓</kbd> Climb Rope</div>
+            <div><kbd>Space</kbd> / <kbd>W</kbd> / <kbd>↑</kbd> Jump</div>
+            <div><kbd>R</kbd> Restart Level</div>
+          </div>
+          <button id="start-btn" class="btn-primary">Start Game</button>
+        </div>
+      </div>
+    </div>
+
+    <footer class="footer-hint">
+      Move: A/D or Arrows • Climb: W/S or Up/Down • Jump: Space • Restart: R
+    </footer>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
