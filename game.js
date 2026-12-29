@@ -361,6 +361,8 @@
         grapple.state = "idle";
       } else {
         for (const p of lvl.platforms) {
+          // Only attach to elevated ledges (ignore ground platform)
+          if (p.y >= 560) continue;
           if (
             grapple.tipX >= p.x &&
             grapple.tipX <= p.x + p.w &&
@@ -398,35 +400,62 @@
         else if (moveRight) player.vx = MOVE_SPEED;
         spawnParticles(playerCenterX, player.y + 8, "#cbd5e1", 6);
       } else {
-        // Pull player toward anchor along rope
+        // Apply gravity and horizontal swing input
+        player.vy = Math.min(player.vy + GRAVITY * 0.65 * dt, MAX_FALL_SPEED);
+        if (moveLeft) {
+          player.vx -= 420 * dt;
+          player.facing = -1;
+        } else if (moveRight) {
+          player.vx += 420 * dt;
+          player.facing = 1;
+        } else {
+          player.vx *= Math.pow(0.08, dt);
+        }
+
+        // Pull player toward anchor when rope is taut or retracting
         const dx = grapple.anchorX - playerCenterX;
         const dy = grapple.anchorY - (player.y + 8);
         const dist = Math.hypot(dx, dy) || 1;
-        const targetX = grapple.anchorX - (dx / dist) * grapple.length - player.w / 2;
-        const targetY = grapple.anchorY - (dy / dist) * grapple.length - 8;
+        if (dist > grapple.length) {
+          const nx = dx / dist;
+          const ny = dy / dist;
+          const pull = (dist - grapple.length) * 14;
+          player.vx += nx * pull;
+          player.vy += ny * pull;
 
-        player.vx = (targetX - player.x) * 10;
-        player.vy = (targetY - player.y) * 10;
-        if (moveLeft) {
-          player.vx -= 140;
-          player.facing = -1;
-        }
-        if (moveRight) {
-          player.vx += 140;
-          player.facing = 1;
+          // Dampen outward velocity away from anchor
+          const radialVel = player.vx * (-nx) + player.vy * (-ny);
+          if (radialVel > 0) {
+            player.vx += nx * radialVel * 0.85;
+            player.vy += ny * radialVel * 0.85;
+          }
         }
 
+        // Separated X/Y movement & platform collision
         player.x += player.vx * dt;
-        player.y += player.vy * dt;
-        if (player.x < 0) player.x = 0;
-        if (player.x + player.w > W) player.x = W - player.w;
+        if (player.x < 0) {
+          player.x = 0;
+          player.vx = 0;
+        } else if (player.x + player.w > W) {
+          player.x = W - player.w;
+          player.vx = 0;
+        }
+        for (const p of lvl.platforms) {
+          if (rectsOverlap(player, p)) {
+            if (player.vx > 0) player.x = p.x - player.w;
+            else if (player.vx < 0) player.x = p.x + p.w;
+            player.vx = 0;
+          }
+        }
 
-        // Keep player from clipping into platforms while retracting
+        player.y += player.vy * dt;
+        player.onGround = false;
         for (const p of lvl.platforms) {
           if (rectsOverlap(player, p)) {
             if (player.vy > 0) {
               player.y = p.y - player.h;
               player.vy = 0;
+              player.onGround = true;
             } else if (player.vy < 0) {
               player.y = p.y + p.h;
               player.vy = 0;
